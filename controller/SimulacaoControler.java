@@ -16,19 +16,13 @@ import java.io.File;
  */
 public class SimulacaoControler {
 
-    /** Estado Local: Copia ativa instanciada em RAM do arquivo Topologico atual. */
     private Rede rede;
 
-    /**
-     * Injecao View: Passarela bi-direcional para que o JavaFX ouca os pacotes em
-     * segundo plano.
-     */
     private AppDesign view;
 
-    /** Controle de Janela Nativa OS (Fullscreen, Minimizados e Transicoes) */
     private Stage stage;
 
-    /** Ponteiro Fisico do ultimo Backbone manuseado na sessao. */
+    // backbone inicial
     private String caminhoAtivo = "utils/backbone.txt";
 
     /**
@@ -60,8 +54,8 @@ public class SimulacaoControler {
     }
 
     /**
-     * Transicao de Cena Logica [Tela Inicial -> Simulador Vivo].
-     * Engaveta a tela estatica e constroi o AppDesign (Grafo Interativo),
+     * Transicao de Cena Logica
+     * Engaveta a tela estatica e constroi o AppDesign,
      * repassando o controle para a fisica grafica do Grafo.
      */
     public void irParaSimulacao() {
@@ -79,9 +73,7 @@ public class SimulacaoControler {
     }
 
     /**
-     * Transicao de Cena Inversa (Soft-Reset).
-     * Purga a memoria de renderizacao da simulacao e recua para a Splash Menu
-     * Inicial.
+     * Transicao de Cena, retorna para a tela inicial
      */
     public void voltarTelaInicial() {
         view.TelaInicial initScreen = new view.TelaInicial(this);
@@ -92,7 +84,7 @@ public class SimulacaoControler {
     }
 
     /**
-     * Forca a releitura Sincrona (Blocking-IO) de um arquivo `.txt` contendo malha.
+     * Forca a releitura Sincrona de um arquivo `.txt` contendo malha.
      * Reinicializa todos os Arrays de adjacencias limpando o estado global do
      * Model.
      * 
@@ -139,7 +131,7 @@ public class SimulacaoControler {
     }
 
     /**
-     * Getter Abstrato (Isolamento Arquitetural)
+     * Getter Abstrato
      * 
      * @return Vetor bruto de todos os nos em RAM sem precisar expor a classe Rede.
      */
@@ -156,9 +148,8 @@ public class SimulacaoControler {
     }
 
     /**
-     * Cerebro Operacional de Disparo (Big-Bang da Simulacao).
-     * Estoura o balao limpando vestigios anteriores e enraiza o pacote no 0 no
-     * motor multithread.
+     * Cerebro Operacional de Disparo, responsavel por dar start em toda a logica da
+     * simulacao criada
      * 
      * @param origem  Ondulacao epicentro iniciante da Transmissao Dinamica.
      * @param destino Terminacao a ser cacada durante Inundacao Logica.
@@ -168,17 +159,17 @@ public class SimulacaoControler {
      *                somente Opcao 3)
      */
     public void iniciarSimulacao(int origem, int destino, int versao, int ttl) {
-        // [1]: Hot-Reload do Grafo Matriz Puro. Zero referencias viciadas.
+        // Hot-Reload do Grafo Matriz Puro. Zero referencias viciadas.
         carregarRede(caminhoAtivo);
 
-        // [2]: Reset de Atomics Contadores ConcurrentLockFree
+        // Reset de Atomics Contadores ConcurrentLockFree
         Pacote.totalPacotesGerados.set(0);
         Pacote.totalPacotesChegaram.set(0);
 
-        // [3]: Expurgar sujeiras da Hash Customizada nativa providenciando GC.
+        // Expurgar sujeiras da Hash Customizada nativa providenciando GC.
         Pacote.tabelaVisitadosHash.limpar();
 
-        // O Motor de Ignicao: Pacote Primordial
+        // O Motor de Ignicao: Pacote Inicial
         // VindoDe = -1 simboliza 'Deus ex machina' da origem zero.
         Pacote pacoteGenese = new Pacote(
                 this.rede, origem, destino, origem, -1, ttl, versao, view);

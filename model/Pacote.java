@@ -7,69 +7,30 @@ import view.AppDesign;
 
 /**
  * Entidade central do Roteamento por Inundacao.
- * Representa a unidade encapsulada de dados (Datagrama/Frame) que trafega
- * fisicamente pela rede.
+ * Representa a unidade encapsulada de dados (Pacote) que trafega
+ * pela rede.
  * 
- * <p>
- * <strong>Restricao Arquitetural:</strong> Cada instancia desta classe DEVE
- * operar como um processo
- * isolado do SO (Thread). O roteamento ramifica as Threads nativamente para
- * simular a explosao fisica
- * de caminhos paralelos na Inundacao de Grafo.
- * </p>
  */
 public class Pacote extends Thread {
 
-    /** Metadado: Identidade de origem da transmissao inicial. */
     private int idOrigem;
-
-    /** Metadado: Alvo final do roteamento na topologia. */
     private int idDestino;
-
-    /**
-     * Estado de Rota: Roteador fisico na qual este pacote esta alocado atualmente
-     * num dado momento(t).
-     */
     private int idNoAtual;
-
-    /**
-     * Estado de Rota: Hub anterior imediato. Crucial para prevenir ping-pong na
-     * Inundacao 2 e 3.
-     */
     private int idNoVindoDe;
-
-    /**
-     * Time-To-Live (Sobrevivencia): Contador de expiracao decrementado a cada
-     * salto.
-     */
     private int ttl;
 
-    /**
-     * Metadado Escopo de Algoritmo: Modificador que define a regra operacional (1,
-     * 2, 3 ou 4).
-     */
     private int versaoAlgoritmo;
 
-    /**
-     * Ponteiro Global: Acesso somente-leitura a topologia da rede (Sem locks
-     * fisicos).
-     */
     private Rede rede;
 
-    /**
-     * Telemetria Thread-Safe: Contagem absoluta de pacotes despachados (Locks O(1)
-     * granulares via CAS).
-     */
+    // Controle do total de pacotes gerados
     public static AtomicInteger totalPacotesGerados = new AtomicInteger(0);
 
-    /**
-     * Telemetria Thread-Safe: Contagem absoluta de clones enraizados no destino
-     * alvo.
-     */
+    // Controle do total de pacotes que chegaram no destino
     public static AtomicInteger totalPacotesChegaram = new AtomicInteger(0);
 
     /**
-     * Engenharia Avancada (Opcao 4): Hash set estatico projetado manualmente.
+     * Hash set estatico projetado manualmente. Usado na Opcao 4
      * Blindado com Synchronized para prevenir corrida de dados (Data Race) em O(1),
      * permitindo o descarte imediato.
      */
@@ -88,8 +49,8 @@ public class Pacote extends Thread {
     private AppDesign view;
 
     /**
-     * Construcao de um Frame/Datagrama de Inundacao.
-     * Incrementa automaticamente o censo demografico (Telemetria) ao Instanciar.
+     * Construtor de Pacote (Thread-Safe).
+     * Cria o pacote que sera transmitido entre nos e animado na UI
      * 
      * @param rede            Topologia residente atual (Read-only ptr).
      * @param origem          Sede Inicial absoluta.
@@ -113,12 +74,8 @@ public class Pacote extends Thread {
         this.versaoAlgoritmo = versaoAlgoritmo;
         this.view = view;
 
-        // Custo amortizado em O(1). IncrementAndGet eh um Lock-free CAS
-        // (Compare-And-Swap) no Hardware
         int totalAtualizado = totalPacotesGerados.incrementAndGet();
 
-        // Deferir o IO da placa de video pro Contexto Principal (Evita "Not on FX
-        // Application Thread")
         if (this.view != null) {
             Platform.runLater(() -> {
                 this.view.atualizarContadorPacotes(totalAtualizado);
@@ -133,8 +90,6 @@ public class Pacote extends Thread {
      */
     @Override
     public void run() {
-        // [Fase de Propagacao Visual] Efeito Cinematografico no JavaFX delegando
-        // pintura em 60fps
         if (this.view != null && this.idNoVindoDe != -1) {
             final int de = this.idNoVindoDe;
             final int para = this.idNoAtual;
@@ -143,14 +98,12 @@ public class Pacote extends Thread {
         }
 
         try {
-            // [Simulacao de Banda/Fisico] Restricao da velocidade da luz baseada em Sliders
+            // Controle da velocidade da animacao dos pacotes baseado em slider
             Thread.sleep(tempoSaltoMs);
         } catch (InterruptedException e) {
             e.printStackTrace();
         }
 
-        // [Fase Finalizadora: Analise de Alvo] Avaliacao se nos somos a copia que
-        // chegou no Destino.
         if (this.idNoAtual == this.idDestino) {
 
             // Avaliacao Categorica da Opcao 4: Se o destino ja recebeu meu clone, DESTRUA a
@@ -172,8 +125,6 @@ public class Pacote extends Thread {
             return; // Encerro o Lifecycle pacatamente. Zero Overhead postumo.
         }
 
-        // [Fase Forwarding: Roteio Intermedio] Se sou so um no no caminho, despacho
-        // avante!
         No noAtual = this.rede.getNos()[this.idNoAtual];
 
         switch (this.versaoAlgoritmo) {
@@ -196,10 +147,10 @@ public class Pacote extends Thread {
     }
 
     /**
-     * [ALGORITMO 1]: Inundacao Pura Classica (Didatica Universitaria).
+     * Inundacao Pura Classica.
      * O Roteador copia o Frame e o deflete irracionalmente para TODAS interfaces
      * interligadas dele.
-     * Resulta em Tormentas de Broadcast em Aneis feios (Loop Exponencial).
+     * Resulta em Tormentas de Broadcast em Loop Exponencial.
      * 
      * @param noAtual No base que esta invocando as saidas fisicas.
      */
@@ -218,16 +169,16 @@ public class Pacote extends Thread {
                     this.versaoAlgoritmo,
                     this.view);
 
-            novoPacote.start(); // Concede ProcessTime Ocupante do SO (Thread Forks)
+            novoPacote.start();
         }
     }
 
     /**
-     * [ALGORITMO 2]: Inundacao Seletiva Sem Regresso (No Ping-Pong Backtracking).
+     * Inundacao Seletiva Sem Regresso.
      * Razoavel melhora. Filtra a placa de interface De Entrada, garantindo que o
      * pacote nao rebata
      * como um espelho direto para quem acabou de expedir a mensagem. Ainda falha
-     * muito em Topologias Malha.
+     * muito em Topologias com Ciclos.
      * 
      * @param noAtual No base operante do Despacho.
      */
@@ -235,8 +186,7 @@ public class Pacote extends Thread {
         for (int i = 0; i < noAtual.quantidadeVizinhos; i++) {
             Conexao ligacao = noAtual.vizinhos[i];
 
-            // Regra Primaria 2: Bloqueie a emissao se DestinoFisico == QuemMeMandou(Porta
-            // Origem)
+            // Bloqueie a emissao se o Destino eh o No que enviou o pacote
             if (ligacao.idDestino != this.idNoVindoDe) {
                 Pacote novoPacote = new Pacote(
                         this.rede,
@@ -253,7 +203,7 @@ public class Pacote extends Thread {
     }
 
     /**
-     * [ALGORITMO 3]: Inundacao Blindada Temporalmente (Ping-Pong Bloqueado +
+     * Inundacao Com TTL (Sem retrocesso +
      * Time-To-Live).
      * Herda os escudos da Etapa 2 e injeta a mecanica "Morte Certeira" se os saltos
      * baterem no Zero (0).
@@ -261,15 +211,13 @@ public class Pacote extends Thread {
      * mas gera sobrecarga aguda local.
      */
     private void inundacaoComTTL(No noAtual) {
-        // [Filtro 3 Classico]: Cortador de Corda
+        // Se o ttl for menor ou igual a 0, o pacote morre
         if (this.ttl <= 0) {
             return;
         }
 
         for (int i = 0; i < noAtual.quantidadeVizinhos; i++) {
             Conexao ligacao = noAtual.vizinhos[i];
-
-            // Bloqueio do Split-Horizon Reverso
             if (ligacao.idDestino != this.idNoVindoDe) {
                 Pacote novoPacote = new Pacote(
                         this.rede,
@@ -277,7 +225,7 @@ public class Pacote extends Thread {
                         this.idDestino,
                         ligacao.idDestino,
                         this.idNoAtual,
-                        this.ttl - 1, // Decay Linear: Morte lenta e irreversivel
+                        this.ttl - 1, // reducao do ttl
                         this.versaoAlgoritmo,
                         this.view);
                 novoPacote.start();
@@ -286,31 +234,28 @@ public class Pacote extends Thread {
     }
 
     /**
-     * [ALGORITMO 4 VIP]: Busca Otimizada Customizada (Grafo Guiado Pela Memoria
-     * O(1)).
-     * Exclusividade Projetizada em Arquitetura. Ao invez de deixar instancias
-     * correrem cegas como Caes Guia,
-     * foi provisionado um Bloco Assincrono com Hash. Threads trocam mensagens "Eu
-     * ja bati nessa porta".
-     * Desintegra as Tormentas, operando como o Perfeito de um Djikstra Linear
-     * Limitado O(E).
+     * Busca Otimizada Customizada (Grafo Guiado Pela Memoria O(1) + TTL).
+     * Ao invez de somente lancar os pacotes para os vizinhos, ele verifica se o no
+     * ja foi visitado, caso sim ele nao envia o pacote para aquele no.
+     * Alem disso ele verifica se o ttl acabou, caso sim ele nao envia o pacote para
+     * aquele no.
      */
     private void inundacaoOtimizadaHash(No noAtual) {
-        // Filtro Atomico 4: Verifico se Alguem neste 1ns milissegundo acessou esse no
-        // simultaneamente
-        // TabelaHash.adicionar() tem a trava lock na matriz, se falso, significa "Tarde
-        // Demais, Irmao". Morra.
+        // Se a bateria (TTL) acabou, o pacote morre.
+        if (this.ttl <= 0) {
+            return;
+        }
+
+        // Se o Hash ja viu esse No, corta o caminho.
         if (!tabelaVisitadosHash.adicionar(this.idNoAtual)) {
             return;
         }
 
-        // Se sobreviver a Checagem Central de Ineditismo, entao sou o Primeiro Mestre
-        // neste No.
-        // Distribuo normalmente prosseguindo a busca linear.
+        // Se chegou ate aqui eh o primeiro pacote a chegar naquele no, pode ser
+        // transmitido
         for (int i = 0; i < noAtual.quantidadeVizinhos; i++) {
             Conexao ligacao = noAtual.vizinhos[i];
 
-            // Double Check do Ping-Pong pra poupar processamento
             if (ligacao.idDestino != this.idNoVindoDe) {
                 Pacote novoPacote = new Pacote(
                         this.rede,
@@ -318,7 +263,7 @@ public class Pacote extends Thread {
                         this.idDestino,
                         ligacao.idDestino,
                         this.idNoAtual,
-                        this.ttl,
+                        this.ttl - 1, // reducao do ttl
                         this.versaoAlgoritmo,
                         this.view);
 

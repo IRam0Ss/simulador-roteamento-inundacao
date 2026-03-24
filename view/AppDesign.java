@@ -375,10 +375,8 @@ public class AppDesign {
     }
 
     /**
-     * Pipeline Cinematografica do Simulador (Invocada pelas Threads de Trabalho via
-     * Platform.runLater).
-     * Desenha o vetor direcional (Setinha Poligonal) deslocando do emissor ao
-     * receptor.
+     * Animacao dos pacotes
+     * Desenha o vetor direcional deslocando do emissor ao receptor.
      * 
      * @param origemId  Indice do no base da viagem.
      * @param destinoId Indice do no alcancavel da viagem.
