@@ -1,21 +1,21 @@
 package model;
 
 /**
- * Entidade que representa o enlace físico ou lógico entre dois nós (roteadores) da rede.
- * Armazena a referência para o nó de destino e o custo (peso) associado à travessia nesse enlace.
+ * Entidade que representa o enlace fisico ou logico entre dois nos (roteadores) da rede.
+ * Armazena a referencia para o no de destino e o custo (peso) associado a travessia nesse enlace.
  */
 public class Conexao {
     
-    /** Identificador único do roteador de destino nesta conexão. */
+    /** Identificador unico do roteador de destino nesta conexao. */
     public int idDestino;
     
-    /** Custo (peso) associado para trafegar o pacote através deste enlace. Opcional para Inundação Básica. */
+    /** Custo (peso) associado para trafegar o pacote atraves deste enlace. Opcional para Inundacao Basica. */
     public int peso;
 
     /**
-     * Instancia uma nova conexão na topologia da rede.
+     * Instancia uma nova conexao na topologia da rede.
      * 
-     * @param idDestino Identificador numérico do salto vizinho.
+     * @param idDestino Identificador numerico do salto vizinho.
      * @param peso      Valor de custo do enlace.
      */
     public Conexao(int idDestino, int peso) {

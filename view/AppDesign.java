@@ -32,7 +32,7 @@ import java.time.format.DateTimeFormatter;
  */
 public class AppDesign {
 
-    // --- PALETA DE CORES HARMONIOSA (DARK MODE) ---
+    // --- CORES DO APP ---
     private static final String COR_FUNDO_PRINCIPAL = "#0f0e17";
     private static final String COR_PAINEL_LATERAL = "#1a1a2e";
     private static final String COR_BORDA_SUTIL = "#2a2a4a";
@@ -67,9 +67,10 @@ public class AppDesign {
     private SimulacaoControler controller;
 
     /**
-     * Construção paramétrica da Interface Gráfica Principal.
-     * Vincula o Backend ao Frontend através da injeção de dependência.
-     * @param controller Motor de Regras de Negócio e I/O de Discos.
+     * Construcao parametrica da Interface Grafica Principal.
+     * Vincula o Backend ao Frontend atraves da injecao de dependencia.
+     * 
+     * @param controller Motor de Regras de Negocio e I/O de Discos.
      */
     public AppDesign(SimulacaoControler controller) {
         this.controller = controller;
@@ -121,7 +122,8 @@ public class AppDesign {
         // Configuracao
         VBox secaoConfig = criarSecao("CONFIGURACAO");
         cbVersao = new ComboBox<>();
-        cbVersao.getItems().addAll("1 - Inundacao Pura", "2 - Sem Retrocesso", "3 - Controle de TTL", "4 - Tabela Hash O(1)");
+        cbVersao.getItems().addAll("1 - Inundacao Pura", "2 - Sem Retrocesso", "3 - Controle de TTL",
+                "4 - Tabela Hash O(1)");
         cbVersao.setValue("1 - Inundacao Pura");
         estilizarComboBoxStr(cbVersao);
 
@@ -175,13 +177,14 @@ public class AppDesign {
                         "-fx-background-radius: 8;" +
                         "-fx-padding: 12 20;" +
                         "-fx-cursor: hand;"));
-                        
+
         // Botao de Voltar pra Splash
-        Button btnVoltar = criarBotaoSecundario("← Voltar a Tela Inicial");
+        Button btnVoltar = criarBotaoSecundario("<- Voltar a Tela Inicial");
         btnVoltar.setOnAction(e -> controller.voltarTelaInicial());
         VBox.setMargin(btnVoltar, new Insets(15, 0, 0, 0)); // Um pouco de distancia
 
-        painel.getChildren().addAll(titulo, subtitulo, secaoTopologia, secaoConfig, secaoVelocidade, btnIniciar, btnVoltar);
+        painel.getChildren().addAll(titulo, subtitulo, secaoTopologia, secaoConfig, secaoVelocidade, btnIniciar,
+                btnVoltar);
         return painel;
     }
 
@@ -283,7 +286,9 @@ public class AppDesign {
 
     /**
      * Listener de Ciclo de Vida do Grafo.
-     * Acionado dinamicamente pelo Controller assim que a topologia (arquivo txt) é relido.
+     * Acionado dinamicamente pelo Controller assim que a topologia (arquivo txt) eh
+     * relido.
+     * 
      * @param totalNos Magnitude do Grafo populado na RAM.
      */
     public void onTopologiaCarregada(int totalNos) {
@@ -302,9 +307,9 @@ public class AppDesign {
     }
 
     /**
-     * Motor de Renderização 2D (Canvas Abstrato).
-     * Lê os vértices mapeados no Model e traça as coordenadas geométricas da Matriz 
-     * no componente central, desenhando Bolas (Nós) e Linhas (Arestas/Conexões).
+     * Motor de Renderizacao 2D (Canvas Abstrato).
+     * Le os vertices mapeados no Model e traca as coordenadas geometricas da Matriz
+     * no componente central, desenhando Bolas (Nos) e Linhas (Arestas/Conexoes).
      */
     public void desenharTopologia() {
         areaDesenho.getChildren().clear();
@@ -370,12 +375,15 @@ public class AppDesign {
     }
 
     /**
-     * Pipeline Cinematográfica do Simulador (Invocada pelas Threads de Trabalho via Platform.runLater).
-     * Desenha o vetor direcional (Setinha Poligonal) deslocando do emissor ao receptor.
+     * Pipeline Cinematografica do Simulador (Invocada pelas Threads de Trabalho via
+     * Platform.runLater).
+     * Desenha o vetor direcional (Setinha Poligonal) deslocando do emissor ao
+     * receptor.
      * 
-     * @param origemId Indice do nó base da viagem.
-     * @param destinoId Indice do nó alcançável da viagem.
-     * @param versao Variante estilística do design dependendo da Algoritmia rodante.
+     * @param origemId  Indice do no base da viagem.
+     * @param destinoId Indice do no alcancavel da viagem.
+     * @param versao    Variante estilistica do design dependendo da Algoritmia
+     *                  rodante.
      */
     public void animarPacote(int origemId, int destinoId, int versao) {
         if (this.coords == null || origemId < 0 || destinoId < 0 ||
@@ -432,12 +440,12 @@ public class AppDesign {
         tt.play();
     }
 
-    /** Atualizador Reativo do Mostrador Eletrônico de Carga do Sistema (HUD). */
+    /** Atualizador Reativo do Mostrador Eletronico de Carga do Sistema (HUD). */
     public void atualizarContadorPacotes(int qtd) {
         lblPacotes.setText(String.valueOf(qtd));
     }
 
-    /** Reativo Ocorrência: Grava o log Console In-Game do percurso findado. */
+    /** Reativo Ocorrencia: Grava o log Console In-Game do percurso findado. */
     public void registrarChegada(String nomePacote, int qtdChegados) {
         lblChegados.setText(String.valueOf(qtdChegados));
         String hora = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss.SSS"));

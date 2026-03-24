@@ -12,7 +12,7 @@ public class TabelaHash {
     private int capacidade;
 
     /**
-     * Noh interno para armazenar o valor e o ponteiro da Lista Encadeada no bucket
+     * No interno para armazenar o valor e o ponteiro da Lista Encadeada no bucket
      */
     private class NoHash {
         int chave;
@@ -51,7 +51,7 @@ public class TabelaHash {
     public synchronized boolean adicionar(int chave) {
         int indice = hash(chave);
 
-        // 1. Vasculha a lista encadeada do bucket para verificar se ja existe (Colisao de Histórico)
+        // 1. Vasculha a lista encadeada do bucket para verificar se ja existe (Colisao de Historico)
         NoHash atual = tabela[indice];
         while (atual != null) {
             if (atual.chave == chave) {
@@ -72,7 +72,7 @@ public class TabelaHash {
      * Dropa a memoria completa da Tabela, zerando o hash para permitir novas simulacoes puras.
      */
     public synchronized void limpar() {
-        // Redefine a matriz forçando o Garbage Collector a devorar a historicos passados
+        // Redefine a matriz forcando o Garbage Collector a devorar a historicos passados
         this.tabela = new NoHash[this.capacidade];
     }
 }
