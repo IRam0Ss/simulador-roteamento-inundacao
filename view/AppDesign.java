@@ -282,6 +282,10 @@ public class AppDesign {
         btnCarregar.setOnAction(e -> {
             controller.abrirArquivoDialog();
         });
+
+        // Listeners para atualizar os aneis neon em tempo real ao trocar a selecao
+        cbOrigem.valueProperty().addListener((obs, oldV, newV) -> desenharTopologia());
+        cbDestino.valueProperty().addListener((obs, oldV, newV) -> desenharTopologia());
     }
 
     /**
@@ -334,6 +338,9 @@ public class AppDesign {
         double anguloPasso = 2 * Math.PI / totalNos;
         this.coords = new double[totalNos][2];
 
+        int selectedOrigem = (cbOrigem.getValue() != null) ? cbOrigem.getValue() - 1 : -1;
+        int selectedDestino = (cbDestino.getValue() != null) ? cbDestino.getValue() - 1 : -1;
+
         for (int i = 0; i < totalNos; i++) {
             coords[i][0] = centroX + raioCirculo * Math.cos(i * anguloPasso - Math.PI / 2);
             coords[i][1] = centroY + raioCirculo * Math.sin(i * anguloPasso - Math.PI / 2);
@@ -361,6 +368,28 @@ public class AppDesign {
         sombraNo.setSpread(0.2);
 
         for (int i = 0; i < totalNos; i++) {
+            // [ELEMENTO NEON: ANEL DE ORIGEM]
+            if (i == selectedOrigem) {
+                Circle ring = new Circle(coords[i][0], coords[i][1], 35);
+                ring.setFill(Color.TRANSPARENT);
+                ring.setStroke(Color.web("#00f2ff")); // Ciano Neon
+                ring.setStrokeWidth(3.5);
+                DropShadow neonGlow = new DropShadow(25, Color.web("#00f2ff"));
+                ring.setEffect(neonGlow);
+                areaDesenho.getChildren().add(ring);
+            }
+
+            // [ELEMENTO NEON: ANEL DE DESTINO]
+            if (i == selectedDestino) {
+                Circle ring = new Circle(coords[i][0], coords[i][1], 35);
+                ring.setFill(Color.TRANSPARENT);
+                ring.setStroke(Color.web("#ff0055")); // Vermelho/Rosa Neon
+                ring.setStrokeWidth(3.5);
+                DropShadow neonGlow = new DropShadow(25, Color.web("#ff0055"));
+                ring.setEffect(neonGlow);
+                areaDesenho.getChildren().add(ring);
+            }
+
             Circle c = new Circle(coords[i][0], coords[i][1], 26, COR_NO_FILL);
             c.setStroke(COR_NO_BORDA);
             c.setStrokeWidth(2.5);
