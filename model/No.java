@@ -1,29 +1,30 @@
 package model;
 
 /**
- * Entidade que representa um roteador (No) individual integrado na malha da rede. 
- * Armazena nativamente a sua tabela de adjacencias (enlaces) em um vetor de tamanho imutavel 
- * para garantir o acesso previsivel O(1) aos vizinhos diretos (Zero Alocacoes Dinamicas por no).
+ * Representa um roteador na topologia da rede.
+ * Armazena os vizinhos diretos em um vetor pre-alocado, garantindo acesso O(1)
+ * sem realocacoes dinamicas durante a simulacao.
  */
 public class No {
-    
-    /** Identificador global numerico do Roteador na topologia. */
+
+    /** ID numerico unico deste roteador na rede. */
     public int id;
-    
-    /** Rotulo legivel para interface grafica e debug (Ex: "1", "A"). */
+
+    /** Label para exibicao na interface (ex: "A", "1"). */
     public String label;
-    
-    /** Vetores pre-alocado contendo as rotas de saida disponiveis. */
+
+    /** Lista de enlaces de saida disponiveis (vizinhos diretos). */
     public Conexao[] vizinhos;
-    
-    /** Ponteiro de preenchimento que registra a contagem ativa de vizinhos inseridos no vetor. */
+
+    /** Quantos vizinhos foram adicionados ate agora. Funciona como ponteiro de insercao. */
     public int quantidadeVizinhos;
 
     /**
-     * Instancia um roteador com capacidade reservada para mapeamento estatico.
-     * 
-     * @param id          Identificador unico do roteador.
-     * @param maxVizinhos Capacidade maxima possivel de conexoes baseada no tamanho total da rede.
+     * Cria um roteador com capacidade de vizinhos pre-alocada.
+     * Usar o total de nos da rede como limite eh seguro e evita ArrayIndexOutOfBounds.
+     *
+     * @param id          ID unico do roteador.
+     * @param maxVizinhos Capacidade maxima de conexoes (normalmente igual ao total de nos).
      */
     public No(int id, int maxVizinhos) {
         this.id = id;
@@ -32,10 +33,10 @@ public class No {
     }
 
     /**
-     * Acopla uma nova rota de saida (interface) ao roteador.
-     * 
-     * @param idDestino Identificador do roteador vizinho alcancavel por este enlace.
-     * @param peso      Custo de metrica associado a travessia do enlace (Opcional/Default 1).
+     * Adiciona um novo enlace de saida a lista de vizinhos deste roteador.
+     *
+     * @param idDestino ID do roteador vizinho.
+     * @param peso      Custo do enlace.
      */
     public void adicionarVizinho(int idDestino, int peso) {
         this.vizinhos[quantidadeVizinhos++] = new Conexao(idDestino, peso);

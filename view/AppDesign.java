@@ -25,14 +25,12 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Classe especialista em Construir e Estilizar 100% da Interface Grafica
- * (JavaFX).
- * Atua SOMENTE em UI/UX, delegando a logica de cliques e rede para o
- * SimulacaoControler.
+ * Responsavel por toda a interface grafica da tela de simulacao.
+ * So lida com UI — qualquer logica de rede ou negocio fica no SimulacaoControler.
  */
 public class AppDesign {
 
-    // --- CORES DO APP ---
+    // --- PALETA DE CORES ---
     private static final String COR_FUNDO_PRINCIPAL = "#0f0e17";
     private static final String COR_PAINEL_LATERAL = "#1a1a2e";
     private static final String COR_BORDA_SUTIL = "#2a2a4a";
@@ -63,14 +61,14 @@ public class AppDesign {
     private Button btnIniciar;
     private Button btnCarregar;
 
+    /** Coordenadas [x, y] de cada no no canvas, calculadas ao desenhar a topologia. */
     private double[][] coords;
     private SimulacaoControler controller;
 
     /**
-     * Construcao parametrica da Interface Grafica Principal.
-     * Vincula o Backend ao Frontend atraves da injecao de dependencia.
-     * 
-     * @param controller Motor de Regras de Negocio e I/O de Discos.
+     * Cria a interface e vincula os eventos ao controller.
+     *
+     * @param controller Controller responsavel pela logica da simulacao.
      */
     public AppDesign(SimulacaoControler controller) {
         this.controller = controller;
@@ -78,12 +76,14 @@ public class AppDesign {
         vincularEventosGUI();
     }
 
+    /** Retorna o container raiz para ser adicionado na cena JavaFX. */
     public BorderPane getRoot() {
         return root;
     }
 
-    // --- CONSTRUCAO DA UI ---
+    // --- CONSTRUCAO DA ESTRUTURA ---
 
+    /** Monta o layout principal: painel de controles (esquerda), grafo (centro) e metricas (direita). */
     private void construirEstrutura() {
         root = new BorderPane();
         root.setStyle("-fx-background-color: " + COR_FUNDO_PRINCIPAL + ";");
@@ -96,6 +96,7 @@ public class AppDesign {
         root.setCenter(areaDesenho);
     }
 
+    /** Monta o painel esquerdo com todas as opcoes de configuracao da simulacao. */
     private VBox criarPainelControles() {
         VBox painel = new VBox(12);
         painel.setPadding(new Insets(20));
@@ -114,12 +115,12 @@ public class AppDesign {
         subtitulo.setFont(Font.font("System", FontWeight.NORMAL, 11));
         subtitulo.setTextFill(Color.web(COR_TEXTO_SECUNDARIO));
 
-        // Topologia
+        // Secao: Topologia
         VBox secaoTopologia = criarSecao("TOPOLOGIA");
         btnCarregar = criarBotaoSecundario("Carregar Backbone (.txt)");
         secaoTopologia.getChildren().add(btnCarregar);
 
-        // Configuracao
+        // Secao: Configuracao
         VBox secaoConfig = criarSecao("CONFIGURACAO");
         cbVersao = new ComboBox<>();
         cbVersao.getItems().addAll("1 - Inundacao Pura", "2 - Sem Retrocesso", "3 - Controle de TTL",
@@ -148,7 +149,7 @@ public class AppDesign {
                 criarLabel("No Transmissor"), cbOrigem,
                 criarLabel("No Receptor"), cbDestino);
 
-        // Velocidade
+        // Secao: Velocidade
         VBox secaoVelocidade = criarSecao("VELOCIDADE");
         sliderVelocidade = new Slider(10, 2000, 500);
         sliderVelocidade.setShowTickLabels(true);
@@ -157,7 +158,7 @@ public class AppDesign {
         sliderVelocidade.setStyle("-fx-control-inner-background: " + COR_BORDA_SUTIL + ";");
         secaoVelocidade.getChildren().addAll(criarLabel("Delay do Salto (ms)"), sliderVelocidade);
 
-        // Botao Principal
+        // Botao principal de acao
         btnIniciar = new Button("INICIAR INUNDACAO");
         btnIniciar.setMaxWidth(Double.MAX_VALUE);
         btnIniciar.setFont(Font.font("System", FontWeight.BOLD, 13));
@@ -178,16 +179,16 @@ public class AppDesign {
                         "-fx-padding: 12 20;" +
                         "-fx-cursor: hand;"));
 
-        // Botao de Voltar pra Splash
         Button btnVoltar = criarBotaoSecundario("<- Voltar a Tela Inicial");
         btnVoltar.setOnAction(e -> controller.voltarTelaInicial());
-        VBox.setMargin(btnVoltar, new Insets(15, 0, 0, 0)); // Um pouco de distancia
+        VBox.setMargin(btnVoltar, new Insets(15, 0, 0, 0));
 
         painel.getChildren().addAll(titulo, subtitulo, secaoTopologia, secaoConfig, secaoVelocidade, btnIniciar,
                 btnVoltar);
         return painel;
     }
 
+    /** Monta o painel direito com os contadores e o log de eventos da simulacao. */
     private VBox criarPainelMetricas() {
         VBox painel = new VBox(12);
         painel.setPadding(new Insets(20));
@@ -241,12 +242,15 @@ public class AppDesign {
         return painel;
     }
 
-    // --- EVENTOS E LOGICA DE UI ---
+    // --- EVENTOS DA INTERFACE ---
 
+    /** Vincula listeners e acoes aos componentes da UI. */
     private void vincularEventosGUI() {
+        // Redesenha o grafo quando o canvas muda de tamanho
         areaDesenho.widthProperty().addListener((o, oldV, newV) -> desenharTopologia());
         areaDesenho.heightProperty().addListener((o, oldV, newV) -> desenharTopologia());
 
+        // Atualiza o delay dos pacotes em tempo real conforme o slider muda
         sliderVelocidade.valueProperty().addListener((obs, oldVal, newVal) -> {
             Pacote.tempoSaltoMs = newVal.intValue();
         });
@@ -255,7 +259,6 @@ public class AppDesign {
             if (cbOrigem.getValue() == null || cbDestino.getValue() == null)
                 return;
 
-            // Tratamento das caixas de input
             int origem = cbOrigem.getValue() - 1;
             int destino = cbDestino.getValue() - 1;
             int versao = Character.getNumericValue(cbVersao.getValue().charAt(0));
@@ -265,12 +268,13 @@ public class AppDesign {
                 if (ttl < 1)
                     ttl = 1;
             } catch (NumberFormatException ex) {
+                // Entrada invalida: usa TTL padrao
                 ttl = 10;
                 txtTTL.setText("10");
             }
             Pacote.tempoSaltoMs = (int) sliderVelocidade.getValue();
 
-            // Limpa as metricas antigas
+            // Reseta os contadores visiveis antes de comecar
             lblPacotes.setText("0");
             lblChegados.setText("0");
             consoleEventos.clear();
@@ -283,17 +287,16 @@ public class AppDesign {
             controller.abrirArquivoDialog();
         });
 
-        // Listeners para atualizar os aneis neon em tempo real ao trocar a selecao
+        // Atualiza os anis neon de origem/destino sempre que a selecao mudar
         cbOrigem.valueProperty().addListener((obs, oldV, newV) -> desenharTopologia());
         cbDestino.valueProperty().addListener((obs, oldV, newV) -> desenharTopologia());
     }
 
     /**
-     * Listener de Ciclo de Vida do Grafo.
-     * Acionado dinamicamente pelo Controller assim que a topologia (arquivo txt) eh
-     * relido.
-     * 
-     * @param totalNos Magnitude do Grafo populado na RAM.
+     * Chamado pelo controller assim que um arquivo de topologia e carregado.
+     * Popula os ComboBoxes de origem e destino e redesenha o grafo.
+     *
+     * @param totalNos Numero de nos na topologia carregada.
      */
     public void onTopologiaCarregada(int totalNos) {
         if (totalNos == 0)
@@ -311,9 +314,9 @@ public class AppDesign {
     }
 
     /**
-     * Motor de Renderizacao 2D (Canvas Abstrato).
-     * Le os vertices mapeados no Model e traca as coordenadas geometricas da Matriz
-     * no componente central, desenhando Bolas (Nos) e Linhas (Arestas/Conexoes).
+     * Renderiza o grafo da rede no canvas central.
+     * Calcula as posicoes dos nos em circulo, desenha as arestas e depois os nos.
+     * Nos de origem e destino recebem anis neon coloridos para facil identificacao visual.
      */
     public void desenharTopologia() {
         areaDesenho.getChildren().clear();
@@ -341,11 +344,13 @@ public class AppDesign {
         int selectedOrigem = (cbOrigem.getValue() != null) ? cbOrigem.getValue() - 1 : -1;
         int selectedDestino = (cbDestino.getValue() != null) ? cbDestino.getValue() - 1 : -1;
 
+        // Calcula posicao angular de cada no
         for (int i = 0; i < totalNos; i++) {
             coords[i][0] = centroX + raioCirculo * Math.cos(i * anguloPasso - Math.PI / 2);
             coords[i][1] = centroY + raioCirculo * Math.sin(i * anguloPasso - Math.PI / 2);
         }
 
+        // Desenha as arestas (apenas uma vez por par, evitando linha duplicada)
         for (int i = 0; i < totalNos; i++) {
             No no = nos[i];
             for (int j = 0; j < no.quantidadeVizinhos; j++) {
@@ -368,25 +373,23 @@ public class AppDesign {
         sombraNo.setSpread(0.2);
 
         for (int i = 0; i < totalNos; i++) {
-            // [ELEMENTO NEON: ANEL DE ORIGEM]
+            // Anel neon ciano indica o no de ORIGEM
             if (i == selectedOrigem) {
                 Circle ring = new Circle(coords[i][0], coords[i][1], 35);
                 ring.setFill(Color.TRANSPARENT);
-                ring.setStroke(Color.web("#00f2ff")); // Ciano Neon
+                ring.setStroke(Color.web("#00f2ff"));
                 ring.setStrokeWidth(3.5);
-                DropShadow neonGlow = new DropShadow(25, Color.web("#00f2ff"));
-                ring.setEffect(neonGlow);
+                ring.setEffect(new DropShadow(25, Color.web("#00f2ff")));
                 areaDesenho.getChildren().add(ring);
             }
 
-            // [ELEMENTO NEON: ANEL DE DESTINO]
+            // Anel neon vermelho indica o no de DESTINO
             if (i == selectedDestino) {
                 Circle ring = new Circle(coords[i][0], coords[i][1], 35);
                 ring.setFill(Color.TRANSPARENT);
-                ring.setStroke(Color.web("#ff0055")); // Vermelho/Rosa Neon
+                ring.setStroke(Color.web("#ff0055"));
                 ring.setStrokeWidth(3.5);
-                DropShadow neonGlow = new DropShadow(25, Color.web("#ff0055"));
-                ring.setEffect(neonGlow);
+                ring.setEffect(new DropShadow(25, Color.web("#ff0055")));
                 areaDesenho.getChildren().add(ring);
             }
 
@@ -404,13 +407,13 @@ public class AppDesign {
     }
 
     /**
-     * Animacao dos pacotes
-     * Desenha o vetor direcional deslocando do emissor ao receptor.
-     * 
-     * @param origemId  Indice do no base da viagem.
-     * @param destinoId Indice do no alcancavel da viagem.
-     * @param versao    Variante estilistica do design dependendo da Algoritmia
-     *                  rodante.
+     * Anima um pacote se movendo de um no para outro no canvas.
+     * O pacote e representado como um triangulo colorido que desliza e some ao chegar.
+     * A cor varia por algoritmo para facilitar a identificacao visual.
+     *
+     * @param origemId  ID do no de partida do salto.
+     * @param destinoId ID do no de chegada do salto.
+     * @param versao    Algoritmo ativo (define a cor do pacote animado).
      */
     public void animarPacote(int origemId, int destinoId, int versao) {
         if (this.coords == null || origemId < 0 || destinoId < 0 ||
@@ -422,14 +425,16 @@ public class AppDesign {
         double endX = this.coords[destinoId][0];
         double endY = this.coords[destinoId][1];
 
-        Color corPacote = Color.web("#f472b6"); // Opcao 1 (Rosa Choque)
+        // Cada algoritmo tem uma cor propria para diferenciar visualmente
+        Color corPacote = Color.web("#f472b6"); // Opcao 1: Rosa
         if (versao == 2)
-            corPacote = Color.web("#7dd3fc"); // Opcao 2 (Ciano Frio)
+            corPacote = Color.web("#7dd3fc"); // Opcao 2: Azul
         if (versao == 3)
-            corPacote = Color.web("#c084fc"); // Opcao 3 (Roxo Vibrante)
+            corPacote = Color.web("#c084fc"); // Opcao 3: Roxo
         if (versao == 4)
-            corPacote = Color.web("#34d399"); // Opcao 4 (Verde Sucesso O(1))
+            corPacote = Color.web("#34d399"); // Opcao 4: Verde
 
+        // Triangulo que representa o pacote em movimento
         Polygon pct = new Polygon();
         pct.getPoints().addAll(new Double[] {
                 -6.0, -5.0,
@@ -449,11 +454,13 @@ public class AppDesign {
         pct.setLayoutX(startX);
         pct.setLayoutY(startY);
 
+        // Rotaciona o triangulo para apontar na direcao do destino
         double anguloRad = Math.atan2(endY - startY, endX - startX);
         pct.setRotate(Math.toDegrees(anguloRad));
 
         areaDesenho.getChildren().add(pct);
 
+        // Animacao de translacao seguida de fade-out ao chegar
         TranslateTransition tt = new TranslateTransition(Duration.millis(Pacote.tempoSaltoMs), pct);
         tt.setToX(endX - startX);
         tt.setToY(endY - startY);
@@ -467,20 +474,30 @@ public class AppDesign {
         tt.play();
     }
 
-    /** Atualizador Reativo do Mostrador Eletronico de Carga do Sistema (HUD). */
+    /**
+     * Atualiza o contador de pacotes gerados no painel de metricas.
+     *
+     * @param qtd Novo total de pacotes gerados.
+     */
     public void atualizarContadorPacotes(int qtd) {
         lblPacotes.setText(String.valueOf(qtd));
     }
 
-    /** Reativo Ocorrencia: Grava o log Console In-Game do percurso findado. */
+    /**
+     * Registra a chegada de um pacote ao destino no log e atualiza o contador.
+     *
+     * @param nomePacote  Nome da thread do pacote que chegou.
+     * @param qtdChegados Total acumulado de pacotes que chegaram.
+     */
     public void registrarChegada(String nomePacote, int qtdChegados) {
         lblChegados.setText(String.valueOf(qtdChegados));
         String hora = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss.SSS"));
         consoleEventos.appendText("[" + hora + "] " + nomePacote + " chegou.\n");
     }
 
-    // --- UTILIDADES ESTETICAS ---
+    // --- UTILITARIOS DE ESTILO ---
 
+    /** Cria uma secao visual com titulo e borda sutil. */
     private VBox criarSecao(String tituloSecao) {
         VBox secao = new VBox(6);
         secao.setPadding(new Insets(10));
@@ -496,6 +513,7 @@ public class AppDesign {
         return secao;
     }
 
+    /** Cria um label padrao do design system. */
     private Label criarLabel(String texto) {
         Label lbl = new Label(texto);
         lbl.setFont(Font.font("System", FontWeight.NORMAL, 12));
@@ -503,6 +521,7 @@ public class AppDesign {
         return lbl;
     }
 
+    /** Cria um botao secundario (estilo escuro, sem gradiente). */
     private Button criarBotaoSecundario(String texto) {
         Button btn = new Button(texto);
         btn.setMaxWidth(Double.MAX_VALUE);
@@ -516,6 +535,7 @@ public class AppDesign {
         return btn;
     }
 
+    /** Aplica estilo padrao em ComboBox de inteiros. */
     private void estilizarComboBox(ComboBox<Integer> cb) {
         cb.setMaxWidth(Double.MAX_VALUE);
         cb.setStyle(
@@ -526,6 +546,7 @@ public class AppDesign {
         cb.setCellFactory(list -> criarCelulaEstilizada());
     }
 
+    /** Aplica estilo padrao em ComboBox de strings. */
     private void estilizarComboBoxStr(ComboBox<String> cb) {
         cb.setMaxWidth(Double.MAX_VALUE);
         cb.setStyle(
@@ -536,6 +557,7 @@ public class AppDesign {
         cb.setCellFactory(list -> criarCelulaEstilizadaStr());
     }
 
+    /** Celula estilizada para ComboBox de inteiros. */
     private ListCell<Integer> criarCelulaEstilizada() {
         return new ListCell<Integer>() {
             @Override
@@ -553,6 +575,7 @@ public class AppDesign {
         };
     }
 
+    /** Celula estilizada para ComboBox de strings. */
     private ListCell<String> criarCelulaEstilizadaStr() {
         return new ListCell<String>() {
             @Override

@@ -6,10 +6,9 @@ import javafx.application.Platform;
 import view.AppDesign;
 
 /**
- * Entidade central do Roteamento por Inundacao.
- * Representa a unidade encapsulada de dados (Pacote) que trafega
- * pela rede.
- * 
+ * Representa um pacote de dados trafegando pela rede — e tambem a thread que o move.
+ * Cada instancia e uma thread independente que decide, sozinha, para onde propagar
+ * o pacote com base no algoritmo selecionado.
  */
 public class Pacote extends Thread {
 
@@ -23,45 +22,37 @@ public class Pacote extends Thread {
 
     private Rede rede;
 
-    // Controle do total de pacotes gerados
+    /** Total de pacotes criados na simulacao atual. AtomicInteger para evitar race conditions. */
     public static AtomicInteger totalPacotesGerados = new AtomicInteger(0);
 
-    // Controle do total de pacotes que chegaram no destino
+    /** Total de pacotes que chegaram ao destino com sucesso. */
     public static AtomicInteger totalPacotesChegaram = new AtomicInteger(0);
 
     /**
-     * Hash set estatico projetado manualmente. Usado na Opcao 4
-     * Blindado com Synchronized para prevenir corrida de dados (Data Race) em O(1),
-     * permitindo o descarte imediato.
+     * Tabela Hash compartilhada entre todos os pacotes da Opcao 4.
+     * Registra quais nos ja foram visitados em O(1), eliminando propagacoes redundantes.
+     * Inicializada com 97 buckets (numero primo) — adequado para redes de ate ~150 nos.
      */
     public static TabelaHash tabelaVisitadosHash = new TabelaHash(97);
 
-    /**
-     * Modificador de Simulacao Dinamico: Escala termica (em MS) ligada aos Sliders
-     * da GUI para ditar folego.
-     */
+    /** Tempo de espera entre saltos (ms). Controlado pelo slider da interface. */
     public static int tempoSaltoMs = 500;
 
-    /**
-     * Hook Assincrono GUI: Inversao de controle para despachar repinturas JavaFX
-     * sem bloquear o Model.
-     */
+    /** Referencia para a view. Usada para disparar animacoes na thread do JavaFX via Platform.runLater. */
     private AppDesign view;
 
     /**
-     * Construtor de Pacote (Thread-Safe).
-     * Cria o pacote que sera transmitido entre nos e animado na UI
-     * 
-     * @param rede            Topologia residente atual (Read-only ptr).
-     * @param origem          Sede Inicial absoluta.
-     * @param destino         Terminal absoluto da transmissao.
-     * @param atual           Gateway de Hop atual do pacote.
-     * @param vindoDe         Retrocesso Gateway anterior (Pode ser -1 caso pacote
-     *                        Primordial).
-     * @param ttl             Metrica Custo vital restante (Hop Limit).
-     * @param versaoAlgoritmo Perfil tatico (1=Pura, 2=S/Retorno, 3=TTL,
-     *                        4=Customizada Hash).
-     * @param view            Ponteiro de Callback para animacoes Desktop.
+     * Cria um novo pacote (e sua thread associada).
+     * O contador de pacotes gerados e incrementado atomicamente aqui.
+     *
+     * @param rede            Topologia atual da rede (somente leitura).
+     * @param origem          No de origem do pacote.
+     * @param destino         No de destino final.
+     * @param atual           No onde o pacote esta agora.
+     * @param vindoDe         No anterior (usado para evitar retrocesso). -1 se for o pacote inicial.
+     * @param ttl             Saltos restantes antes do pacote morrer.
+     * @param versaoAlgoritmo Algoritmo a usar: 1=Pura, 2=Sem Retrocesso, 3=TTL, 4=Hash+TTL.
+     * @param view            Referencia para a interface grafica.
      */
     public Pacote(Rede rede, int origem, int destino, int atual, int vindoDe, int ttl, int versaoAlgoritmo,
             AppDesign view) {
@@ -84,12 +75,13 @@ public class Pacote extends Thread {
     }
 
     /**
-     * Ciclo de Vida Independente (Runnable).
-     * Determina a inercia animada de I/O em tela e coordena a Logica Funcional
-     * baseada no tipo Algoritmico do Hop.
+     * Ciclo de vida da thread do pacote.
+     * Anima o salto na UI, aguarda o tempo configurado, verifica chegada ao destino
+     * e delega para o algoritmo correto.
      */
     @Override
     public void run() {
+        // Anima o salto visualmente, exceto para o pacote inicial (vindoDe == -1)
         if (this.view != null && this.idNoVindoDe != -1) {
             final int de = this.idNoVindoDe;
             final int para = this.idNoAtual;
@@ -98,18 +90,17 @@ public class Pacote extends Thread {
         }
 
         try {
-            // Controle da velocidade da animacao dos pacotes baseado em slider
-            Thread.sleep(tempoSaltoMs);
+            Thread.sleep(tempoSaltoMs); // Respeita a velocidade configurada no slider
         } catch (InterruptedException e) {
             e.printStackTrace();
         }
 
+        // Chegou ao destino?
         if (this.idNoAtual == this.idDestino) {
 
-            // Avaliacao Categorica da Opcao 4: Se o destino ja recebeu meu clone, DESTRUA a
-            // thread, evitando Lixo Final.
+            // Opcao 4: se outro pacote ja chegou antes, descarta esta copia
             if (this.versaoAlgoritmo == 4 && !tabelaVisitadosHash.adicionar(this.idNoAtual)) {
-                return; // Corta redundancia na Raiz do Destino
+                return;
             }
 
             int qtdChegados = totalPacotesChegaram.incrementAndGet();
@@ -117,12 +108,11 @@ public class Pacote extends Thread {
                     + " alcancou o destino (No " + this.idDestino + "). Total gerados: "
                     + totalPacotesGerados.get() + " | Chegaram: " + qtdChegados);
 
-            // Transcreve Conquista para a Interface Grafica na Pipeline Nativa do Node
             if (this.view != null) {
                 Platform.runLater(() -> this.view.registrarChegada(this.getName(), qtdChegados));
             }
 
-            return; // Encerro o Lifecycle pacatamente. Zero Overhead postumo.
+            return;
         }
 
         No noAtual = this.rede.getNos()[this.idNoAtual];
@@ -141,24 +131,21 @@ public class Pacote extends Thread {
                 inundacaoOtimizadaHash(noAtual);
                 break;
             default:
-                System.err
-                        .println("Pacote.java: Dialeto de Operacao Invalido ou Corrompido -> " + this.versaoAlgoritmo);
+                System.err.println("Pacote.java: Algoritmo invalido -> " + this.versaoAlgoritmo);
         }
     }
 
     /**
-     * Inundacao Pura Classica.
-     * O Roteador copia o Frame e o deflete irracionalmente para TODAS interfaces
-     * interligadas dele.
-     * Resulta em Tormentas de Broadcast em Loop Exponencial.
-     * 
-     * @param noAtual No base que esta invocando as saidas fisicas.
+     * Inundacao Pura (Opcao 1).
+     * Copia o pacote para TODOS os vizinhos sem nenhum filtro.
+     * Gera crescimento exponencial de threads — demonstra o pior caso do flooding.
+     *
+     * @param noAtual No onde o pacote esta no momento.
      */
     private void inundacaoPura(No noAtual) {
         for (int i = 0; i < noAtual.quantidadeVizinhos; i++) {
             Conexao ligacao = noAtual.vizinhos[i];
 
-            // Duplicacao fisica O(n) do pacote para todas as vertentes
             Pacote novoPacote = new Pacote(
                     this.rede,
                     this.idOrigem,
@@ -174,19 +161,17 @@ public class Pacote extends Thread {
     }
 
     /**
-     * Inundacao Seletiva Sem Regresso.
-     * Razoavel melhora. Filtra a placa de interface De Entrada, garantindo que o
-     * pacote nao rebata
-     * como um espelho direto para quem acabou de expedir a mensagem. Ainda falha
-     * muito em Topologias com Ciclos.
-     * 
-     * @param noAtual No base operante do Despacho.
+     * Inundacao Sem Retrocesso (Opcao 2).
+     * Filtra o vizinho de onde o pacote veio, evitando reflexos imediatos.
+     * Ainda sofre com loops em topologias com ciclos.
+     *
+     * @param noAtual No onde o pacote esta no momento.
      */
     private void inundacaoSemRetrocesso(No noAtual) {
         for (int i = 0; i < noAtual.quantidadeVizinhos; i++) {
             Conexao ligacao = noAtual.vizinhos[i];
 
-            // Bloqueie a emissao se o Destino eh o No que enviou o pacote
+            // Nao envia de volta para quem acabou de encaminhar
             if (ligacao.idDestino != this.idNoVindoDe) {
                 Pacote novoPacote = new Pacote(
                         this.rede,
@@ -203,17 +188,16 @@ public class Pacote extends Thread {
     }
 
     /**
-     * Inundacao Com TTL (Sem retrocesso +
-     * Time-To-Live).
-     * Herda os escudos da Etapa 2 e injeta a mecanica "Morte Certeira" se os saltos
-     * baterem no Zero (0).
-     * Sobrevive na Pratica gracas a prevencao Global de Memory Leaks a longo prazo,
-     * mas gera sobrecarga aguda local.
+     * Inundacao com TTL (Opcao 3).
+     * Herda o filtro de retrocesso da Opcao 2 e adiciona um limite de saltos (TTL).
+     * Quando o TTL chega a zero, o pacote morre — evita loops infinitos, mas ainda
+     * gera muitas copias redundantes enquanto o TTL permite.
+     *
+     * @param noAtual No onde o pacote esta no momento.
      */
     private void inundacaoComTTL(No noAtual) {
-        // Se o ttl for menor ou igual a 0, o pacote morre
         if (this.ttl <= 0) {
-            return;
+            return; // Pacote expirou
         }
 
         for (int i = 0; i < noAtual.quantidadeVizinhos; i++) {
@@ -225,7 +209,7 @@ public class Pacote extends Thread {
                         this.idDestino,
                         ligacao.idDestino,
                         this.idNoAtual,
-                        this.ttl - 1, // reducao do ttl
+                        this.ttl - 1, // Decrementa o TTL a cada salto
                         this.versaoAlgoritmo,
                         this.view);
                 novoPacote.start();
@@ -234,25 +218,25 @@ public class Pacote extends Thread {
     }
 
     /**
-     * Busca Otimizada Customizada (Grafo Guiado Pela Memoria O(1) + TTL).
-     * Ao invez de somente lancar os pacotes para os vizinhos, ele verifica se o no
-     * ja foi visitado, caso sim ele nao envia o pacote para aquele no.
-     * Alem disso ele verifica se o ttl acabou, caso sim ele nao envia o pacote para
-     * aquele no.
+     * Inundacao Otimizada com Tabela Hash + TTL (Opcao 4).
+     * Antes de propagar, verifica se este no ja foi visitado por outro pacote.
+     * Se sim, descarta imediatamente em O(1). Se nao, registra e propaga normalmente.
+     * O TTL funciona como barreira adicional de profundidade, garantindo terminacao.
+     * Resultado: drastica reducao de pacotes redundantes comparado as opcoes anteriores.
+     *
+     * @param noAtual No onde o pacote esta no momento.
      */
     private void inundacaoOtimizadaHash(No noAtual) {
-        // Se a bateria (TTL) acabou, o pacote morre.
         if (this.ttl <= 0) {
-            return;
+            return; // Barreira de profundidade
         }
 
-        // Se o Hash ja viu esse No, corta o caminho.
+        // Tenta registrar este no como visitado; se outro pacote ja chegou aqui, descarta
         if (!tabelaVisitadosHash.adicionar(this.idNoAtual)) {
             return;
         }
 
-        // Se chegou ate aqui eh o primeiro pacote a chegar naquele no, pode ser
-        // transmitido
+        // Primeiro pacote neste no: propaga para os vizinhos
         for (int i = 0; i < noAtual.quantidadeVizinhos; i++) {
             Conexao ligacao = noAtual.vizinhos[i];
 
@@ -263,7 +247,7 @@ public class Pacote extends Thread {
                         this.idDestino,
                         ligacao.idDestino,
                         this.idNoAtual,
-                        this.ttl - 1, // reducao do ttl
+                        this.ttl - 1,
                         this.versaoAlgoritmo,
                         this.view);
 

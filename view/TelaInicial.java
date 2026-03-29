@@ -154,42 +154,60 @@ public class TelaInicial {
         painel.setPadding(new Insets(30));
         painel.setStyle("-fx-background-color: #1a1a2e;");
 
-        Label modalTitle = new Label("Arquitetura e Otimizacoes");
+        Label modalTitle = new Label("Arquitetura e Solucao Tecnica");
         modalTitle.setFont(Font.font("System", FontWeight.BOLD, 22));
         modalTitle.setTextFill(Color.web("#c084fc"));
 
         TextFlow textoExplicativo = new TextFlow();
-        textoExplicativo.setLineSpacing(5.0);
+        textoExplicativo.setLineSpacing(6.0);
 
         Text p1 = formatarTextoGeral(
-                "Este projeto visa simular o classico algoritmo de roteamento por inundacao, provendo um controle " +
-                        "flexivel as Threads com interface moldada para explicar o funcionamento interno do Grafo (Model-View-Controller).\n\n");
+                "Este projeto implementa e compara quatro variantes do algoritmo de Roteamento por Inundacao (Flooding) " +
+                "em uma rede representada por um grafo nao orientado. Cada pacote e modelado como uma Thread Java " +
+                "autonoma que percorre a topologia de forma independente, permitindo observar, em tempo real, " +
+                "o comportamento explosivo da inundacao e os efeitos de cada tecnica de controle.\n\n");
 
-        Text p2Title = formatarTextoGeral("IMPLEMENTACAO DA SOLUCAO CUSTOMIZADA (OPCAO 4)\n");
+        Text p2Title = formatarTextoGeral("OPCAO 4 — INUNDACAO OTIMIZADA: TABELA HASH + TTL\n");
         p2Title.setFont(Font.font("System", FontWeight.BOLD, 15));
         p2Title.setFill(Color.web("#f472b6"));
 
         Text p2Corpo = formatarTextoGeral(
-                "Criei uma estrutura propria em utils/TabelaHash.java para blindar com complexidade O(1) a busca local na Rede.\n"
-                        +
-                        "A logica dessa estrutura atua como uma 'Memoria de Visita Historica' inabalavel.\n" +
-                        "Ao invez de retroceder e vagar aos quatro ventos causando loopers como na Opcao 1, todo Pacote que "
-                        +
-                        "alcanca um No TENTA se inscrever na placa desse Roteador Central via Tabela Hash nativa. " +
-                        "Caso outro Pacote de uma Rota mais Rapida ja tenha batido la primeiro, matematicamente este roteamento secundario "
-                        +
-                        "sera Descartado em Tempo Real. " +
-                        "O Paradigma de checagem O(1) esmaga a curva Exponencial em um grafo de espelhos simples de menor percurso.\n\n");
+                "O principal problema do Flooding classico e a proliferacao exponencial de pacotes redundantes: " +
+                "em uma topologia com ciclos, um mesmo no pode ser visitado inumeras vezes por diferentes copias do mesmo pacote, " +
+                "causando uma 'tempestade de broadcast' que consome toda a capacidade da rede.\n\n" +
+                "A solucao implementada na Opcao 4 combina dois mecanismos complementares:\n\n" +
+                "1) TABELA HASH DE NOS VISITADOS (utils/TabelaHash.java):\n" +
+                "Foi desenvolvida do zero uma Tabela Hash com tratamento de colisoes por Encadeamento (Chaining), " +
+                "instanciada com 97 buckets (numero primo, para minimizar colisoes pela funcao de divisao). " +
+                "Essa estrutura e compartilhada estaticamente entre todas as Threads da simulacao e funciona como " +
+                "uma 'memoria global de nos visitados'. " +
+                "Quando um pacote chega a um no, ele executa tabelaVisitadosHash.adicionar(idNoAtual): " +
+                "se o metodo retorna TRUE, aquele no ainda nao foi processado e a propagacao continua normalmente; " +
+                "se retorna FALSE, outro pacote ja registrou aquele no antes, e esta copia e descartada imediatamente. " +
+                "Com a funcao hash h(k) = k mod 97, o custo de verificacao e insercao e O(1) em tempo medio, " +
+                "eliminando o crescimento exponencial de pacotes sem necessitar de nenhuma estrutura adicional por roteador.\n\n" +
+                "2) TIME-TO-LIVE (TTL) COMO BARREIRA DE PROFUNDIDADE:\n" +
+                "Cada pacote carrega um contador de saltos (TTL) decrementado a cada hop. " +
+                "Quando TTL chega a zero, o pacote e destruido, impedindo que inundacoes circulem indefinidamente " +
+                "em subredes nao alcancaveis pelo destino. O TTL atua como uma garantia absoluta de terminacao: " +
+                "mesmo que a Tabela Hash nao cubra algum cenario de borda, nenhum pacote vive mais do que N saltos. " +
+                "Juntos, Hash e TTL formam uma estrategia de dois niveis: " +
+                "a Hash elimina redundancias horizontais (mesmos nos, caminhos paralelos), " +
+                "e o TTL elimina redundancias verticais (profundidade excessiva).\n\n");
 
-        Text p3Title = formatarTextoGeral("BLINDAGEM MECANICA E CUSTO MULTITHREAD (CONDICAO DE CORRIDA)\n");
+        Text p3Title = formatarTextoGeral("SEGURANCA CONCORRENTE — EXCLUSAO MUTUA (SYNCHRONIZED)\n");
         p3Title.setFont(Font.font("System", FontWeight.BOLD, 15));
         p3Title.setFill(Color.web("#7dd3fc"));
 
         Text p3Corpo = formatarTextoGeral(
-                "Evitamos que Threads perdessem integridade de estado usando Mutex (Exclusao Mutua - Synchronized).\n" +
-                        "Nesse sistema de Inundacao O(1), estritamente UMA Thread acessa e trava ('Lock') o banco de dados do Roteador Virtual "
-                        +
-                        "barrando que pacotes gemeos que cheguem na mesma fracao de nanossegundo sobrescrevam variaveis e criem bifurcoes desapropriadas.");
+                "Como cada pacote e uma Thread Java independente, multiplos pacotes podem tentar acessar e escrever " +
+                "na Tabela Hash simultaneamente, caracterizando uma Condicao de Corrida (Race Condition). " +
+                "Para garantir a corretude atomica da operacao, o metodo adicionar() da TabelaHash foi declarado " +
+                "com o modificador synchronized, que implementa um Mutex (Exclusao Mutua) nativo da JVM. " +
+                "Isso assegura que apenas uma Thread por vez execute a sequencia verificar-e-inserir, tornando a " +
+                "operacao atomica: se dois pacotes chegam ao mesmo no no mesmo instante, " +
+                "somente o primeiro a adquirir o lock sera registrado (retorno TRUE) e prosseguira a inundacao; " +
+                "o segundo recebera FALSE e sera descartado de forma segura, sem nenhuma inconsistencia de estado ou duplicacao."  );
 
         textoExplicativo.getChildren().addAll(p1, p2Title, p2Corpo, p3Title, p3Corpo);
 

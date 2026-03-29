@@ -5,74 +5,77 @@ import java.io.FileReader;
 import java.io.IOException;
 
 /**
- * Orquestrador da topologia em Grafo do NeonFlood Simulator.
- * Responsavel por realizar o Parsing (Leitura e Estruturacao) da matriz de adjacencias 
- * residente no arquivo focado (ex: backbone.txt) de topologias providenciado em disco.
+ * Responsavel por carregar e representar a topologia da rede em memoria.
+ * Le o arquivo de backbone (.txt) e monta o grafo de nos e conexoes.
  */
 public class Rede {
-    
-    /** Tabela de referencias absolutas. O indice do array corresponde ao ID real do no. */
+
+    /** Vetor de roteadores. O indice corresponde diretamente ao ID do no. */
     private No[] nos;
-    
-    /** Somatorio da magnitude do grafo (Total de roteadores). */
+
+    /** Total de roteadores na rede carregada. */
     private int totalNos;
 
     /**
-     * Importa a configuracao de infraestrutura (Edge & Vertices) lendo as delimitacoes fisicas do arquivo.
-     * Trata o offset implicito dos identificadores (1-indexed em Arquivo para 0-indexed no Motor).
-     * 
-     * @param caminhoArquivo Endereco absoluto ou relativo apontando para o arquivo .txt a ser mapeado.
+     * Le o arquivo de topologia e constroi a estrutura de grafo em memoria.
+     * O arquivo usa IDs comecando em 1; internamente convertemos para 0-indexed.
+     *
+     * @param caminhoArquivo Caminho para o arquivo .txt com a matriz de adjacencias.
      */
     public void carregarMapa(String caminhoArquivo) {
         try (BufferedReader leitor = new BufferedReader(new FileReader(caminhoArquivo))) {
             String linha = leitor.readLine();
-            
-            // Passo 1: Reconhecimento de Volume da Malha (Primeira Linha do Documento)
+
+            // Primeira linha: numero total de nos da rede
             if (linha != null) {
                 String[] cabecalho = linha.split(";");
                 this.totalNos = Integer.parseInt(cabecalho[0].trim());
                 this.nos = new No[this.totalNos];
 
-                // Pre-alocacao preditiva para evitar Re-Hashing e Arrays Copies em runtime (Zero-Cost Insertions)
+                // Pre-aloca todos os nos antes de ler os enlaces
                 for (int i = 0; i < this.totalNos; i++) {
                     this.nos[i] = new No(i, this.totalNos);
                 }
             }
 
-            // Passo 2: Roteamento de Ligacoes Fisicas (Matriz Subsequente)
+            // Linhas seguintes: cada linha define um enlace (origem; destino; peso)
             while ((linha = leitor.readLine()) != null) {
                 if (linha.trim().isEmpty()) {
-                    continue; // Blindagem contra quebras de linha fantasmas no Parsing
+                    continue; // Ignora linhas em branco
                 }
 
                 String[] partes = linha.split(";");
                 if (partes.length >= 3) {
-                    // Normalizacao do Offset: Arquivo inicia contagem no no 1, Arrays iniciam em 0.
+                    // Converte de 1-indexed (arquivo) para 0-indexed (array)
                     int origem = Integer.parseInt(partes[0].trim()) - 1;
                     int destino = Integer.parseInt(partes[1].trim()) - 1;
                     int peso = Integer.parseInt(partes[2].trim());
 
-                    // Barreira de seguranca para Bounds Checking. Protege contra grafos mal formados.
+                    // Valida os indices antes de inserir
                     if (origem >= 0 && origem < totalNos && destino >= 0 && destino < totalNos) {
                         this.nos[origem].adicionarVizinho(destino, peso);
-                        this.nos[destino].adicionarVizinho(origem, peso); // Bi-direcional
+                        this.nos[destino].adicionarVizinho(origem, peso); // Grafo nao-direcionado
                     }
                 }
             }
         } catch (IOException | NumberFormatException ex) {
-            System.err.println("Rede.java: Falha critica de I/O em leitura de Backbone -> " + ex.getMessage());
+            System.err.println("Rede.java: Erro ao ler o arquivo de backbone -> " + ex.getMessage());
         }
     }
 
     /**
-     * @return O vetor pre-alocado de referencia topologica, servindo de matriz global.
+     * Retorna o vetor de nos carregados em memoria.
+     *
+     * @return Array de nos indexado por ID.
      */
     public No[] getNos() {
         return this.nos;
     }
 
     /**
-     * @return A contagem demografica atual registrada em memoria.
+     * Retorna o total de roteadores na rede atual.
+     *
+     * @return Numero de nos.
      */
     public int getTotalNos() {
         return this.totalNos;

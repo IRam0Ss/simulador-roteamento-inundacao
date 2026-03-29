@@ -2,7 +2,7 @@
 * Autor............: Iury Ramos Sodre
 * Matricula........: 202310440
 * Inicio...........: 16/03/2026
-* Ultima alteracao.: 24/03/2026
+* Ultima alteracao.: 29/03/2026
 * Nome.............: NeonFlood Simulator
 * Funcao...........: Simulacao de roteamento por inundacao
 *************************************************************** */
@@ -15,8 +15,7 @@ import javafx.stage.Stage;
 import java.io.File;
 import javafx.scene.image.Image;
 
-// Realiza os imports todos no Principal.java para garantir que a compilacao ocorra sem problemas via terminal 
-
+// Imports centralizados aqui para garantir compilacao correta via terminal
 import view.AppDesign;
 import view.TelaInicial;
 import model.Conexao;
@@ -26,58 +25,49 @@ import model.No;
 import utils.TabelaHash;
 
 /**
- * Ponto de Inicializacao Global da Maquina Virtual JavaFX.
- * Opera como o Bootloader da aplicacao, instanciando os contextos de Memoria
- * (Controller)
- * e acoplando-os as primitivas graficas do Sistema Operacional (Stage e Scene).
+ * Ponto de entrada da aplicacao JavaFX.
+ * Inicializa o controller, monta a cena inicial e configura a janela principal.
  */
 @SuppressWarnings("unused")
 public class Principal extends Application {
 
     /**
-     * Ciclo de Vida do JavaFX. Engatilha a Montagem do Padrao MVC.
-     * 
-     * @param primaryStage Janela Mestra (Window) alocada nativamente pelo SO
-     *                     Operacional.
+     * Metodo chamado pelo JavaFX para montar a aplicacao.
+     * Segue o padrao MVC: cria o controller primeiro, depois a view.
+     *
+     * @param primaryStage Janela principal alocada pelo JavaFX.
      */
     @Override
     public void start(Stage primaryStage) {
 
-        // Inicializacao do Cerebro Logico (Controller)
         SimulacaoControler controller = new SimulacaoControler();
-        controller.setStageContext(primaryStage); // Injecao de Dependencia da Janela
+        controller.setStageContext(primaryStage);
 
-        // Levanta a GUI de Boas-Vindas ancorada ao controller recem incializado.
+        // Tela de boas-vindas vinculada ao controller
         view.TelaInicial initScreen = new view.TelaInicial(controller);
 
-        // Renderiza no monitor do usuario.
         Scene scene = new Scene(initScreen.getRoot(), 1100, 700);
         primaryStage.setTitle("NeonFlood Simulator");
 
-        // Icone Global na Taskbar
+        // Icone na barra de tarefas
         File iconFile = new File("view/icon.png");
         if (iconFile.exists()) {
             primaryStage.getIcons().add(new Image(iconFile.toURI().toString()));
         }
 
-        // Aplicacao de Estados
         primaryStage.setScene(scene);
         primaryStage.setMaximized(true);
         primaryStage.show();
 
-        // Seguranca Critica de ProcessThreading
-        // Intercepta a tentativa nativa de fechar janela e Forca a Parada da Maquina
-        // Virtual
-        // Previne que as Threads de Inundacao continuem
-        // vivas no Backgroud.
+        // Ao fechar a janela, forca o encerramento da JVM para matar todas as threads
+        // de simulacao que possam estar rodando em background
         primaryStage.setOnCloseRequest(e -> System.exit(0));
     }
 
     /**
-     * Ponto de Inicio da JVM (Java Main). Aciona a Thread especial reservada pelo
-     * FX.
-     * 
-     * @param args Array de parametros da CLI.
+     * Ponto de entrada da JVM. Delega para o mecanismo de boot do JavaFX.
+     *
+     * @param args Argumentos da linha de comando (nao utilizados).
      */
     public static void main(String[] args) {
         launch(args);
